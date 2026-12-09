@@ -24,10 +24,17 @@ app.use(express.static(path.join(__dirname, 'public')));
 // Set view engine
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
-
+ 
 // Routes
 app.use('/health', healthRoutes);
 app.use('/api/notes', notesRoutes);
+
+app.get('/about', (req, res) => {
+    res.json({ 
+      name: 'dotNOVI',
+      version: '1.0.0'
+  });
+});
 
 /**
  * GET /
