@@ -28,7 +28,18 @@ app.set('views', path.join(__dirname, 'views'));
 // Routes
 app.use('/health', healthRoutes);
 app.use('/api/notes', notesRoutes);
-
+/**
+ * GET /about
+ * Application information
+ */
+app.get('/about', (req, res) => {
+  res.status(200).json({
+    name: 'dotNOVI',
+    version: '1.0.0',
+    description: 'NOVI Hogeschool DevOps Course Application',
+    author: 'Blokbaard'
+  });
+});
 /**
  * GET /
  * Home page - list all notes
