@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Git
+.git/
+.gitignore
+
+# Environment files and secrets
+.env
+.env.*
+
+# Documentation
+*.md
+
+# Testing
+tests/
+coverage/
+
+# Logs
+*.log
+
+# Other project directories
+opdrachten/
+k8s/
+monitoring/
+
+# Docker files
+Dockerfile
+.dockerignore
