@@ -66,7 +66,7 @@ jobs:
       ACR_NAME: acrdotnoviblokbaard
       RESOURCE_GROUP: rg-dotnovi-lab
       CONTAINER_APP: ca-dotnovi-lab
-      IMAGE: acrdotnoviblokbaard.azurecr.io/dotnovi:v2
+      IMAGE: acrdotnoviblokbaard.azurecr.io/dotnovi:${{ github.sha }}
 
     steps:
       - name: Checkout repository
@@ -93,9 +93,67 @@ jobs:
       - name: Push Docker image to ACR
         run: docker push "$IMAGE"
 
+      - name: Configure private ACR authentication
+        run: |
+          az containerapp registry set \
+            --name "$CONTAINER_APP" \
+            --resource-group "$RESOURCE_GROUP" \
+            --server "$ACR_NAME.azurecr.io" \
+            --identity system
+
       - name: Deploy to Azure Container Apps
         run: |
           az containerapp update \
             --name "$CONTAINER_APP" \
             --resource-group "$RESOURCE_GROUP" \
-            --image "$IMAGE"
+            --image "$IMAGE" \
+            --set-env-vars "APP_COMMIT_SHA=$GITHUB_SHA"
+
+      - name: Verify deployment and commit SHA
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          FQDN=$(az containerapp show \
+            --name "$CONTAINER_APP" \
+            --resource-group "$RESOURCE_GROUP" \
+            --query properties.configuration.ingress.fqdn \
+            --output tsv)
+
+          URL="https://$FQDN"
+
+          echo "Application URL: $URL"
+          echo "Expected commit: $GITHUB_SHA"
+
+          for attempt in {1..30}; do
+            echo "Verification attempt $attempt"
+
+            VERSION_CODE=$(curl -sS --max-time 10 \
+              -o /tmp/version.json -w '%{http_code}' \
+              "$URL/version" || true)
+
+            LIVE_CODE=$(curl -sS --max-time 10 \
+              -o /tmp/live.json -w '%{http_code}' \
+              "$URL/health/live" || true)
+
+            if [[ "$VERSION_CODE" == "200" &&
+                  "$LIVE_CODE" == "200" ]] &&
+               jq -e --arg sha "$GITHUB_SHA" \
+                 '.commit == $sha' /tmp/version.json >/dev/null &&
+               jq -e '.status == "alive"' /tmp/live.json >/dev/null; then
+
+              echo "Deployment verified successfully"
+              echo "Version HTTP $VERSION_CODE"
+              cat /tmp/version.json
+              echo
+              echo "Health HTTP $LIVE_CODE"
+              cat /tmp/live.json
+              echo
+              exit 0
+            fi
+
+            sleep 10
+          done
+
+          echo "Deployment verification failed"
+          exit 1
